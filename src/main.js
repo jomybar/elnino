@@ -137,26 +137,31 @@ async function main() {
   show_success();
   logger.info(`pid = ${result.verdict}`);
 
-  // Chain is done and elfldr is up on 127.0.0.1:9021. Auto-load the Payload
-  // Manager the same way the working button does: a TOP-LEVEL NAVIGATION to
-  // elfldr's ?uri endpoint (NOT XHR -- a navigation to http://127.0.0.1 is not
-  // mixed-content-blocked, so this works from https/GitHub too). elfldr
-  // downloads + spawns pldmgr itself. We wait a moment so elfldr has bound 9021.
+  // OPTION C chain — after kernel R/W + per-process ucred are in, the system-
+  // wide patches (security_flags / target_id / qa_flags / utoken) still need to
+  // be applied; we skipped them in boot.fast.js so kstuff-14.23-fixed can do
+  // it instead (avoids the double-apply panic).
+  //
+  // Live test on 2026-12-24 proved iframe to http://127.0.0.1:9021 from https
+  // is silently blocked on PS5 WebKit (mixed active content in subframes is
+  // stricter than top-level nav). The reliable path on this WebKit is top-level
+  // nav only, which replaces this page, so we can only kick off ONE payload
+  // from here.
+  //
+  // Strategy: navigate to a static post-jailbreak page served from the same
+  // origin. That page has two buttons; each is a user-tap top-level nav to
+  // elfldr/?uri=<kstuff|pldmgr>. After each payload's elfldr response renders,
+  // the user hits "back" on the controller to return for the next step.
+  // 3 taps total (JB → kstuff → back → pldmgr) but reliable across WebKit
+  // mixed-content rules.
   try {
-    // NOTE: must be an UNCOMPRESSED host. GitHub Pages (and many CDNs) gzip
-    // this .elf (Content-Encoding: gzip), which elfldr's sceHttp fetch cannot
-    // handle -- it mallocs Content-Length (the COMPRESSED size) and reads gzip
-    // bytes, so the ELF is corrupt/truncated. raw.githubusercontent.com serves
-    // it raw: application/octet-stream, real Content-Length, no gzip, 200 direct
-    // (no redirect). Change the owner/repo/branch here if you fork or rename.
-    const pmUrl = 'https://raw.githubusercontent.com/BreadJS/elnino/main/payloads/pldmgr_v0.6.6.elf';
-    const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(pmUrl);
+    const postJbUrl = (CHAIN_BASE || '') + 'post-jb.html';
     logger.info('');
-    logger.info('=== Jailbreak complete — loading PS5 Payload Manager v0.6.6 now… ===');
-    logger.info(`via elfldr: ${dest}`);
-    setTimeout(() => { try { window.location.href = dest; } catch (e) {} }, 3000);
+    logger.info('=== Option C jailbreak complete — proceed to launch stack ===');
+    logger.info(`next: ${postJbUrl}`);
+    setTimeout(() => { try { window.location.href = postJbUrl; } catch (e) {} }, 3000);
   } catch (e) {
-    logger.error(`pldmgr autoload: ${(e && e.message) || e}`);
+    logger.error(`option-c post-jb nav: ${(e && e.message) || e}`);
   }
 }
 //#endregion
